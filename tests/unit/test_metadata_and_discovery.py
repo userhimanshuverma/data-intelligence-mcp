@@ -74,3 +74,27 @@ def test_discovery_search_schema_relationships_and_metrics(
     assert len(ctx["relevant_objects"]) >= 1
     assert len(ctx["relevant_metrics"]) >= 1
     assert len(ctx["relationships"]) >= 1
+
+
+def test_multi_schema_ambiguity_reported_clearly(tmp_path: Path) -> None:
+    repo = SQLiteMetadataRepository(tmp_path / "multi.db", read_only=False)
+    repo.init_schema()
+    for schema in ("sales", "archive"):
+        repo.upsert_object(
+            DatabaseObject(
+                database="warehouse",
+                schema_name=schema,
+                name="orders",
+                object_type=ObjectType.TABLE,
+                classification=DatasetClassification.APPROVED,
+            )
+        )
+
+    discovery = DiscoveryService(repo)
+    ambiguous = discovery.get_table_schema("orders", database="warehouse")
+    assert ambiguous["status"] == "error"
+    assert ambiguous["error_code"] == "AMBIGUOUS_OBJECT"
+
+    resolved = discovery.get_table_schema("orders", database="warehouse", schema_name="sales")
+    assert resolved["status"] == "success"
+    assert resolved["qualified_name"] == "sales.orders"

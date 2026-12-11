@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from data_intelligence.core.exceptions import CatalogError
 from data_intelligence.core.interfaces import MetadataRepository
 from data_intelligence.core.models import DatasetClassification
 
@@ -56,11 +57,14 @@ class DiscoveryService:
         database: str | None = None,
         schema_name: str | None = None,
     ) -> dict[str, Any]:
-        obj = self._catalog.get_object(
-            table_name,
-            database=database,
-            schema_name=schema_name,
-        )
+        try:
+            obj = self._catalog.get_object(
+                table_name,
+                database=database,
+                schema_name=schema_name,
+            )
+        except CatalogError as exc:
+            return exc.to_dict()
         if obj is None:
             return {
                 "status": "error",

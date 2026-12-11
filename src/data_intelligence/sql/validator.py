@@ -19,9 +19,16 @@ FORBIDDEN_FUNCTIONS = frozenset(
         "sqlite_compileoption_used",
         "sqlite_source_id",
         "sqlite_version",
+        "randomblob",
+        "zeroblob",
+        "readfile",
+        "writefile",
+        "fts3_tokenizer",
         "xp_cmdshell",
+        "xp_dirtree",
         "sp_executesql",
         "sp_oacreate",
+        "fn_get_audit_file",
         "openrowset",
         "opendatasource",
         "openquery",
@@ -29,6 +36,7 @@ FORBIDDEN_FUNCTIONS = frozenset(
         "pg_read_binary_file",
         "pg_ls_dir",
         "pg_stat_file",
+        "pg_sleep",
         "lo_import",
         "lo_export",
         "dblink",
@@ -118,6 +126,11 @@ class SQLValidator:
                     "SELECT ... INTO is forbidden.",
                     error_code="FORBIDDEN_INTO",
                 )
+            if isinstance(node, exp.Lock):
+                raise SQLValidationError(
+                    "Locking reads (FOR UPDATE / FOR SHARE) are forbidden.",
+                    error_code="FORBIDDEN_LOCK",
+                )
             if isinstance(
                 node,
                 (
@@ -145,7 +158,7 @@ class SQLValidator:
                     if isinstance(node, exp.Anonymous)
                     else node.sql_name().lower()
                 )
-                if func_name in FORBIDDEN_FUNCTIONS:
+                if func_name in FORBIDDEN_FUNCTIONS or func_name.startswith("pragma_"):
                     raise SQLValidationError(
                         f"Function '{func_name}' is forbidden by security policy.",
                         error_code="FORBIDDEN_FUNCTION",

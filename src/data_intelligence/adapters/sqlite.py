@@ -94,10 +94,12 @@ class SQLiteAdapter:
                 """
             ).fetchall()
             for name, obj_type_str in entries:
+                safe_name = name.replace('"', '""')
                 fk_cols = {
-                    row[3] for row in conn.execute(f'PRAGMA foreign_key_list("{name}")').fetchall()
+                    row[3]
+                    for row in conn.execute(f'PRAGMA foreign_key_list("{safe_name}")').fetchall()
                 }
-                col_rows = conn.execute(f'PRAGMA table_info("{name}")').fetchall()
+                col_rows = conn.execute(f'PRAGMA table_info("{safe_name}")').fetchall()
                 columns = [
                     ColumnMetadata(
                         name=col[1],

@@ -117,3 +117,22 @@ def test_cli_list_tools_and_call_with_mocked_transport(
     assert exit_code == 0
     called = json.loads(capsys.readouterr().out)
     assert called["count"] == 5
+
+
+def test_concurrent_sqlite_queries_and_schema_inspection(demo_paths: tuple[object, object]) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from data_intelligence.adapters.sqlite import SQLiteAdapter
+
+    db_path, _ = demo_paths
+    adapter = SQLiteAdapter(str(db_path), database_id="ecommerce_demo")
+    inspected = adapter.inspect_objects()
+    assert len(inspected) >= 8
+
+    def _run_one(_: int) -> int:
+        _, rows, _ = adapter.execute_readonly("SELECT COUNT(*) AS c FROM orders")
+        return int(rows[0]["c"])
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        counts = list(pool.map(_run_one, range(8)))
+    assert counts == [10] * 8

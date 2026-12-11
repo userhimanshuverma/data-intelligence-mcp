@@ -330,6 +330,12 @@ class SQLiteMetadataRepository:
             ).fetchall()
             if not rows:
                 return None
+            if len(rows) > 1:
+                matches = ", ".join(f"{r['schema_name']}.{r['name']}" for r in rows)
+                raise CatalogError(
+                    f"Ambiguous object '{object_name}' matched multiple schemas ({matches}). Specify schema_name.",
+                    error_code="AMBIGUOUS_OBJECT",
+                )
             return self._hydrate_object(conn, rows[0])
 
     def get_relationships(

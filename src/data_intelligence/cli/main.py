@@ -179,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("--args must decode to a JSON object.")
         output = client.call_tool(args.call, parsed_args)
         print(json.dumps(output, indent=2))
+        if isinstance(output, dict) and output.get("status") == "error":
+            return 1
         return 0
     except Exception as exc:
         _log(f"[error] {exc}")

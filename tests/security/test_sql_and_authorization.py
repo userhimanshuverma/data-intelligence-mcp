@@ -36,7 +36,14 @@ from data_intelligence.sql.validator import SQLValidator
         ("SELECT * INTO tmp_orders FROM orders", "FORBIDDEN_INTO"),
         ("SELECT load_extension('evil.so')", "FORBIDDEN_FUNCTION"),
         ("SELECT name FROM sqlite_master", "FORBIDDEN_SYSTEM_OBJECT"),
+        ('SELECT * FROM "sqlite_master"', "FORBIDDEN_SYSTEM_OBJECT"),
         ("SELECT * FROM information_schema.tables", "FORBIDDEN_SYSTEM_OBJECT"),
+        ("-- comment\nDELETE FROM orders", "FORBIDDEN_STATEMENT"),
+        ("/* c */ SELECT 1; DROP TABLE orders", "MULTIPLE_STATEMENTS"),
+        ('SELECT * FROM pragma_table_info("orders")', "FORBIDDEN_FUNCTION"),
+        ("SELECT * FROM orders FOR UPDATE", "FORBIDDEN_LOCK"),
+        ("SELECT randomblob(1000000)", "FORBIDDEN_FUNCTION"),
+        ("WITH x AS (DELETE FROM orders RETURNING *) SELECT * FROM x", "FORBIDDEN_STATEMENT"),
     ],
 )
 def test_sql_validator_rejects_dangerous_queries(bad_sql: str, expected_code: str) -> None:
@@ -78,6 +85,25 @@ def test_authorization_enforces_default_deny_and_discovery_only(
     # Audit logger recorded both denied attempts
     assert len(audit.events) == 2
     assert all(ev.status == "error" and ev.authorization_outcome == "denied" for ev in audit.events)
+
+
+def test_join_and_union_authorize_every_referenced_table(
+    demo_runtime: tuple[DiscoveryService, QueryExecutor, StructuredAuditLogger],
+) -> None:
+    _, executor, _ = demo_runtime
+
+    # JOIN referencing an approved table + discovery_only table must be denied
+    with pytest.raises(AuthorizationError):
+        executor.execute(
+            "SELECT p.product_name, i.quantity_on_hand "
+            "FROM products p JOIN inventory i ON p.product_id = i.product_id"
+        )
+
+    # UNION referencing an approved table + discovery_only table must be denied
+    with pytest.raises(AuthorizationError):
+        executor.execute(
+            "SELECT product_id FROM products UNION ALL SELECT product_id FROM inventory"
+        )
 
 
 def test_explicit_deny_overrides_allow(demo_paths: tuple[object, object]) -> None:
