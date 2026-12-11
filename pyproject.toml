@@ -1,0 +1,68 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "data-intelligence-mcp"
+version = "0.1.0"
+description = "Governed, metadata-driven data intelligence layer for AI assistants using the Model Context Protocol (MCP)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Data Intelligence MCP Contributors" },
+]
+keywords = ["mcp", "data-intelligence", "sql", "metadata", "governance", "ai"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "httpx>=0.27.0,<1.0.0",
+    "mcp>=1.2.0,<2.0.0",
+    "pydantic>=2.7.0,<3.0.0",
+    "pydantic-settings>=2.2.0,<3.0.0",
+    "sqlglot>=25.0.0,<31.0.0",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.1.0,<4.0.0"]
+sqlserver = ["pymssql>=2.3.0,<3.0.0"]
+dev = [
+    "mypy>=1.10.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+di-mcp-server = "data_intelligence.main:main"
+di-mcp-cli = "data_intelligence.cli.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/data_intelligence"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "src"
+packages = ["data_intelligence"]
