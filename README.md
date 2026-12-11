@@ -172,3 +172,11 @@ uv run pytest -v
 - Live integration test suites using ephemeral PostgreSQL and SQL Server containers.
 - Built-in OAuth 2.0 / OIDC bearer-token validation middleware for remote MCP deployments.
 - Persistent audit log sinks (JSONL / OpenTelemetry).
+
+## Engineering Principle
+
+AI should not bypass the boundaries of a data platform. It should operate within them.
+
+Discoverability without governance is a risk. Intelligence without observability is difficult to trust.
+
+— Himanshu Verma
