@@ -143,3 +143,31 @@ def test_resource_limits_enforced(
     with pytest.raises(ExecutionError) as exc_info:
         enforce_payload_limit([{"payload": "x" * 2048}], max_payload_bytes=512)
     assert exc_info.value.error_code == "PAYLOAD_TOO_LARGE"
+
+
+@pytest.mark.parametrize(
+    "bad_tsql",
+    [
+        "SELECT * FROM dbo.orders WITH (UPDLOCK)",
+        "SELECT * FROM dbo.orders WITH (XLOCK)",
+        "SELECT * FROM dbo.orders WITH (HOLDLOCK)",
+        "SELECT * FROM dbo.orders WITH (TABLOCKX)",
+        "SELECT * FROM dbo.orders WITH (ROWLOCK)",
+        "SELECT * FROM dbo.orders WITH (READPAST)",
+        "SELECT * FROM dbo.orders WITH (NOLOCK, UPDLOCK)",
+        "WITH cte AS (SELECT * FROM dbo.orders WITH (HOLDLOCK)) SELECT * FROM cte",
+    ],
+)
+def test_tsql_locking_hints_rejected(bad_tsql: str) -> None:
+    validator = SQLValidator(dialect="tsql", require_schema_qualification=True, default_schema="dbo")
+    with pytest.raises(SQLValidationError) as exc_info:
+        validator.validate(bad_tsql)
+    assert exc_info.value.error_code == "FORBIDDEN_LOCK_HINT"
+
+
+def test_tsql_ordinary_and_nolock_select_accepted() -> None:
+    validator = SQLValidator(dialect="tsql", require_schema_qualification=True, default_schema="dbo")
+    res1 = validator.validate("SELECT TOP 10 order_id, total_amount FROM dbo.orders WHERE status = 'completed'")
+    assert len(res1.tables) == 1
+    res2 = validator.validate("SELECT order_id FROM dbo.orders WITH (NOLOCK)")
+    assert res2.tables[0].table_name == "orders"

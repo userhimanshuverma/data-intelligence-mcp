@@ -152,12 +152,19 @@ uv run mypy src
 uv run pytest -v
 ```
 
-## 14. Current Limitations
+## 14. Implementation Status & Current Limitations
 
-- **Live PostgreSQL & SQL Server adapters** are implemented with lazy driver imports (`psycopg`, `pymssql`) but only SQLite has live integration test coverage in this repository.
-- **Discovery** uses deterministic keyword/metadata matching; vector embeddings are not yet implemented.
-- **Authentication**: The MCP server binds to `127.0.0.1` by default and does not ship built-in OAuth/JWT middleware yet; deploy behind an authenticating reverse proxy for remote multi-user access.
-- **Not production-hardened** for external multi-tenant deployments without external authn/TLS termination and live integration testing against your target database engine.
+| Capability | Status | Notes |
+|---|---|---|
+| SQLite adapter & synthetic demo | **Implemented and tested** | Read-only URI (`?mode=ro`), `PRAGMA query_only = ON`, progress-handler timeout, concurrent query tests |
+| SQLGlot AST validator | **Implemented and tested** | Rejects DML/DDL, multi-statements, `INTO`, `FOR UPDATE`, T-SQL locking hints (`UPDLOCK`/`XLOCK`/`HOLDLOCK`/`TABLOCKX`/`ROWLOCK`/`READPAST`), `pragma_*`, system objects |
+| Default-deny policy authorizer & audit | **Implemented and tested** | Database/schema/table/view rules, `discovery_only` & `restricted` enforcement, SHA-256 query fingerprints |
+| FastMCP server & CLI (`di-mcp-cli`) | **Implemented and tested** | 6 tools over Streamable HTTP / STDIO; CLI exits `1` on tool errors |
+| `PostgreSQLAdapter` & `SQLServerAdapter` | **Implemented, not live-tested** | Executable integration tests exist in `tests/integration/test_*_adapter.py` (skipped unless live env vars & drivers are supplied) |
+| Built-in OAuth/JWT auth on `/mcp` | **Not implemented** | `/mcp` is unauthenticated by default; bind to `127.0.0.1` locally or deploy behind an authenticating TLS reverse proxy |
+| Vector embeddings / FTS5 search | **Not implemented** | Deterministic keyword ranking only |
+
+- **Not production-ready:** Do not deploy to shared/multi-tenant or production environments without external authentication/TLS termination and live integration testing against your target PostgreSQL or SQL Server instance.
 
 ## 15. Future Roadmap
 

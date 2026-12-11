@@ -58,6 +58,17 @@ FORBIDDEN_TABLES = frozenset(
     }
 )
 
+FORBIDDEN_LOCK_HINTS = frozenset(
+    {
+        "UPDLOCK",
+        "XLOCK",
+        "HOLDLOCK",
+        "TABLOCKX",
+        "ROWLOCK",
+        "READPAST",
+    }
+)
+
 
 @dataclass(frozen=True)
 class TableReference:
@@ -131,6 +142,14 @@ class SQLValidator:
                     "Locking reads (FOR UPDATE / FOR SHARE) are forbidden.",
                     error_code="FORBIDDEN_LOCK",
                 )
+            if isinstance(node, exp.WithTableHint):
+                for expr in node.expressions:
+                    hint_name = (expr.name or str(expr.this)).strip().upper()
+                    if hint_name in FORBIDDEN_LOCK_HINTS:
+                        raise SQLValidationError(
+                            f"Locking table hint '{hint_name}' is forbidden.",
+                            error_code="FORBIDDEN_LOCK_HINT",
+                        )
             if isinstance(
                 node,
                 (

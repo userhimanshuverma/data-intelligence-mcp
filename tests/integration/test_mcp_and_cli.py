@@ -136,3 +136,46 @@ def test_concurrent_sqlite_queries_and_schema_inspection(demo_paths: tuple[objec
     with ThreadPoolExecutor(max_workers=4) as pool:
         counts = list(pool.map(_run_one, range(8)))
     assert counts == [10] * 8
+
+
+def test_cli_exits_nonzero_on_tool_error(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class _ErrResp:
+        status_code = 200
+        headers: dict[str, str] = {}
+
+        def __init__(self, payload: dict[str, Any]) -> None:
+            self.text = json.dumps(payload)
+
+    def _fake_post(url: str, json: dict[str, Any], **kwargs: Any) -> _ErrResp:
+        method = json["method"]
+        if method == "initialize":
+            return _ErrResp({"jsonrpc": "2.0", "id": json["id"], "result": {"serverInfo": {"name": "di"}}})
+        if method == "notifications/initialized":
+            return _ErrResp({})
+        if method == "tools/call":
+            return _ErrResp(
+                {
+                    "jsonrpc": "2.0",
+                    "id": json["id"],
+                    "result": {
+                        "structuredContent": {
+                            "status": "error",
+                            "error_code": "FORBIDDEN_STATEMENT",
+                            "error": "Statement type 'Delete' is forbidden",
+                        }
+                    },
+                }
+            )
+        raise AssertionError(f"Unexpected method: {method}")
+
+    monkeypatch.setattr(cli_main.httpx, "post", _fake_post)
+    exit_code = cli_main.main(
+        ["--url", "http://localhost:8080/mcp", "--call", "execute_sql", "--args", '{"sql":"DELETE FROM orders"}']
+    )
+    assert exit_code == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "error"
+    assert out["error_code"] == "FORBIDDEN_STATEMENT"
