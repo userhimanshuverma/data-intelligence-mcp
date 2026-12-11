@@ -74,7 +74,7 @@ Every `execute_sql` call passes through four sequential gates:
 Requires **Python 3.11+**.
 
 ```bash
-git clone <your-local-or-fork-url>
+git clone https://github.com/userhimanshuverma/data-intelligence-mcp.git
 cd data-intelligence-mcp
 uv sync --extra dev
 ```
